@@ -80,10 +80,10 @@ You see them stream in token-by-token.
 
 ### 3. Free-write
 
-For each spark you get a `>` prompt. Type your answer. **Press Enter on an empty line (or type `.` alone)** to commit it and move to the next spark — answers therefore can't contain blank lines, which is fine for spark-sized writing. Two shortcuts:
+For each spark you get a `>` prompt. Type your answer and **press Enter — that sends it** and moves to the next spark. Answers are one line each (long ones just wrap; reshape doesn't care about line breaks). Two shortcuts:
 
-- `skip` (alone, on the first line) — leave this spark blank, move on
-- `done` (alone, on the first line) — end the free-write early
+- `skip` — leave this spark blank, move on
+- `done` — end the free-write early
 
 If every spark is empty/skipped, the script bails before burning Gemini round 2.
 
@@ -178,7 +178,7 @@ Wraps `node:crypto.randomInt` so callers don't have to think about uniformity. `
 
 ### `dice-anim.ts` — the tumble
 
-Every roll opens with a die tumbling across the line: a small box-drawing cube rides right, its face dialing through digits as it wobbles, then its edges crumble into `░▒▓` dust as it coasts into the landing spot and settles on the final face — the screen rolling the die with you, a signal flare across the gap between mind and CPU. Deliberately within reason: under a second, no color, erases itself before the topic card prints.
+Every roll opens with a die tumbling across the line: a small box-drawing cube rides right, its face dialing through digits as it wobbles, then its edges crumble into `░▒▓` dust as it coasts into the landing spot and settles on the final face — the screen rolling the die with you, a signal flare across the gap between mind and CPU. The landed die stays put with its roll labeled beneath it (`= 4`); the topic card prints below. Deliberately within reason: under a second, no color.
 
 `diceFrames(roll, frameCount, width)` is a pure generator (every frame is 3 plain-text lines — that's what the tests bite into); `playDiceTumble(roll)` does the ANSI rendering and is the only place escapes live. The player skips entirely when stdout isn't a TTY, `TERM=dumb`, `CI`, or `ROLL_NO_ANIM` is set, and restores the cursor even on Ctrl+C. The rolled face is pure flourish — `rollTopic()` picks the topic independently.
 
@@ -191,7 +191,7 @@ Lazily loads the four JSON pools (`hlexicon.json`, `ranked.json`, `blockquotes.j
 Three primitives on top of Bun's `for await (const line of console)`:
 
 - `readLine()` — one line, blocking
-- `readBlock(sentinels=["."])` — multi-line until a line matches a sentinel; the freewrite passes `[".", ""]` so a blank line (plain double-Enter) commits the answer too
+- `readBlock(sentinels=["."])` — multi-line until a line matches a sentinel (kept as a primitive; the freewrite now reads single-line answers via `readLine()`)
 - `readChoice(prompt, valid)` — re-prompts until your answer matches one of the valid keys
 
 These are pinned by a real-PTY regression test (`readline.pty.test.ts` drives `readline-harness.ts` through `expect(1)`), covering the exact interactive sequence roll runs: line → choice → suppression window → line → block. Piped stdin can't catch regressions here because `withInputSuppressed` no-ops off-TTY.

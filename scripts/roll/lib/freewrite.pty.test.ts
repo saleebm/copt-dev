@@ -1,7 +1,7 @@
 // Black-box PTY e2e for the free-write phase — the phase behind the original
-// "doesn't auto progress / hung" report. Verifies all four termination paths
-// (blank line, "skip", "." sentinel, "done") advance correctly and the
-// collected answers come out shaped right.
+// "doesn't auto progress / hung" report. Verifies a single Enter sends each
+// answer and that "skip"/"done" shortcuts advance correctly, with the
+// collected answers shaped right.
 import { describe, expect, test } from "bun:test";
 import { join } from "node:path";
 
@@ -11,7 +11,7 @@ const TEST_TIMEOUT_MS = 60_000;
 
 describe.skipIf(!HAS_EXPECT)("freewrite phase under a real PTY", () => {
   test(
-    "blank line, skip, dot sentinel, and done all advance; answers keep shape",
+    "single Enter sends an answer; skip and done advance; answers keep shape",
     async () => {
       const proc = Bun.spawn(["expect", "-f", EXPECT_SCRIPT], {
         stdin: "ignore",
@@ -27,7 +27,7 @@ describe.skipIf(!HAS_EXPECT)("freewrite phase under a real PTY", () => {
           );
         }
         expect(output).toContain(
-          'ANSWERS:["first answer","","line a|line b",""]'
+          'ANSWERS:["first answer","","another answer",""]'
         );
       } finally {
         proc.kill();

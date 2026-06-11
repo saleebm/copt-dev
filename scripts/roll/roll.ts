@@ -7,7 +7,6 @@ import { bannerOrFallback, faint, topicCard, totalsCard } from "./lib/glamour";
 import { rollTopic } from "./lib/pool";
 import {
   closeInput,
-  readBlock,
   readChoice,
   readLine,
   withInputSuppressed,
@@ -59,7 +58,7 @@ USAGE:
 FLOW:
   1. dice roll      — pick a topic from h0p3's extracted wiki
   2. sparks         — gemini streams 3–5 spark questions
-  3. free-write     — answer each spark (blank line or "." alone ends an answer)
+  3. free-write     — answer each spark (Enter sends; "skip"/"done" shortcuts)
   4. reshape        — gemini drafts a post in your voice
   5. save           — writes DRAFT mdx to posts/blog/dummy/rolls/
 
@@ -119,7 +118,7 @@ export async function freewritePhase(
   console.log("\n  📝 free-write — type your answer to each spark.");
   console.log(
     faint(
-      '     press Enter on an empty line (or type "." alone) to finish an answer.\n     type "skip" to skip a spark, "done" to stop early.\n'
+      '     Enter sends your answer. type "skip" to skip a spark, "done" to stop early.\n'
     )
   );
   const sw = new Stopwatch();
@@ -127,20 +126,19 @@ export async function freewritePhase(
   for (let i = 0; i < sparks.length; i++) {
     console.log(`  ${faint(`(${i + 1}/${sparks.length})`)}  ${sparks[i]}`);
     process.stdout.write("  > ");
-    const first = (await readLine()).trim();
-    if (first === "skip") {
+    // One Enter sends the answer — multi-line cost more friction than it was
+    // worth (the original "it hung" report was a missed terminator). Long
+    // answers just wrap; reshape doesn't care about line breaks.
+    const answer = (await readLine()).trim();
+    if (answer === "skip") {
       answers.push({ spark: sparks[i], answer: "" });
       console.log("");
       continue;
     }
-    if (first === "done") {
+    if (answer === "done") {
       answers.push({ spark: sparks[i], answer: "" });
       break;
     }
-    // "" terminates on a blank line — the user's session showed that "." on
-    // its own line is easy to miss, and a waiting readBlock reads as a hang.
-    const rest = await readBlock([".", ""]);
-    const answer = [first, rest].filter(Boolean).join("\n").trim();
     answers.push({ spark: sparks[i], answer });
     console.log("");
   }

@@ -1,9 +1,9 @@
 #!/usr/bin/env bun
 // PTY test fixture for the free-write phase — the exact phase the original
 // "it hung" report came from. Drives freewritePhase() with fixed sparks so
-// freewrite.exp can exercise every termination path: blank-line auto-progress,
-// "skip", "." sentinel, and "done". Importing roll.ts is side-effect free
-// (main() is gated on import.meta.main).
+// freewrite.exp can exercise every path: single-Enter answers, "skip", and
+// "done". Importing roll.ts is side-effect free (main() is gated on
+// import.meta.main).
 import { freewritePhase } from "../roll";
 import { closeInput } from "./readline";
 

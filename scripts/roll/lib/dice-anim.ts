@@ -3,6 +3,7 @@
 // settling on the final face. Frame generation (diceFrames) is pure and
 // separated from rendering (playDiceTumble) so tests never need a TTY.
 import { env, stdout } from "node:process";
+import { faint } from "./glamour";
 
 const CUBE_WIDTH = 5;
 const FRAME_LINES = 3;
@@ -81,11 +82,12 @@ export function diceFrames(
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-// Renders the tumble in place over three lines, then erases itself so the
-// topic card prints where the dice landed. Skips entirely off-TTY, on dumb
-// terminals, in CI, or when ROLL_NO_ANIM is set — and total runtime stays
-// under a second, so there's no need for a skip key. No color is emitted,
-// which makes NO_COLOR trivially honored.
+// Renders the tumble in place over three lines, then leaves the settled die
+// on screen with its rolled number labeled beneath — the landing is the
+// payoff, so it stays put and the topic card prints below it. Skips entirely
+// off-TTY, on dumb terminals, in CI, or when ROLL_NO_ANIM is set — and total
+// runtime stays under a second, so there's no need for a skip key. No color
+// is emitted, which makes NO_COLOR trivially honored.
 export async function playDiceTumble(finalRoll: number): Promise<void> {
   if (!stdout.isTTY || env.TERM === "dumb" || env.CI || env.ROLL_NO_ANIM) {
     return;
@@ -102,13 +104,16 @@ export async function playDiceTumble(finalRoll: number): Promise<void> {
   process.once("SIGINT", onSigint);
   stdout.write(HIDE_CURSOR);
   try {
-    for (const frame of frames) {
-      stdout.write(frame.map((l) => `\x1b[2K  ${l}`).join("\n"));
+    for (let i = 0; i < frames.length; i++) {
+      if (i > 0) {
+        stdout.write(`\r\x1b[${FRAME_LINES - 1}A`);
+      }
+      stdout.write(frames[i].map((l) => `\x1b[2K  ${l}`).join("\n"));
       await sleep(FRAME_MS);
-      stdout.write(`\r\x1b[${FRAME_LINES - 1}A`);
     }
-    // Leave no trace: clear the three frame lines, park back at the top.
-    stdout.write(`\x1b[2K\n\x1b[2K\n\x1b[2K\r\x1b[${FRAME_LINES - 1}A`);
+    // The die stays where it landed; label the roll right under the cube.
+    const landPos = Math.max(0, width - CUBE_WIDTH);
+    stdout.write(`\n  ${" ".repeat(landPos)}${faint(`= ${finalRoll}`)}\n`);
   } finally {
     process.off("SIGINT", onSigint);
     stdout.write(SHOW_CURSOR);

@@ -1,8 +1,8 @@
 #!/usr/bin/expect -f
 # Drives freewrite-harness.ts on a real PTY through all four answer paths:
-#   spark 1: multi-line? no — one line, then blank line (auto-progress)
+#   spark 1: typed answer, ONE Enter sends it (the auto-progress contract)
 #   spark 2: "skip" shortcut
-#   spark 3: multi-line ended with the "." sentinel
+#   spark 3: another single-Enter answer
 #   spark 4: "done" shortcut (ends the phase)
 # Patterns are brace-quoted: [ ] is command substitution inside Tcl quotes.
 set timeout 8
@@ -14,11 +14,11 @@ expect {
     -ex {(1/4)} {}
     timeout { puts "\nFAIL:spark1-prompt"; exit 2 }
 }
-send "first answer\r\r"
+send "first answer\r"
 
 expect {
     -ex {(2/4)} {}
-    timeout { puts "\nFAIL:spark2-prompt-blank-line-did-not-advance"; exit 2 }
+    timeout { puts "\nFAIL:spark2-prompt-single-enter-did-not-advance"; exit 2 }
 }
 send "skip\r"
 
@@ -26,16 +26,16 @@ expect {
     -ex {(3/4)} {}
     timeout { puts "\nFAIL:spark3-prompt-skip-did-not-advance"; exit 2 }
 }
-send "line a\rline b\r.\r"
+send "another answer\r"
 
 expect {
     -ex {(4/4)} {}
-    timeout { puts "\nFAIL:spark4-prompt-dot-did-not-advance"; exit 2 }
+    timeout { puts "\nFAIL:spark4-prompt-single-enter-did-not-advance"; exit 2 }
 }
 send "done\r"
 
 expect {
-    -ex {ANSWERS:["first answer","","line a|line b",""]} {}
+    -ex {ANSWERS:["first answer","","another answer",""]} {}
     timeout { puts "\nFAIL:answers-shape"; exit 2 }
 }
 
