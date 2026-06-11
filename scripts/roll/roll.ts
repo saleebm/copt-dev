@@ -1,7 +1,9 @@
 #!/usr/bin/env bun
 import { parseArgs } from "node:util";
 import { resolveApiKey } from "../lib/ai-config";
-import { bannerOrFallback, totalsCard } from "./lib/glamour";
+import { rollInt } from "./lib/dice";
+import { playDiceTumble } from "./lib/dice-anim";
+import { bannerOrFallback, faint, topicCard, totalsCard } from "./lib/glamour";
 import { rollTopic } from "./lib/pool";
 import {
   closeInput,
@@ -57,7 +59,7 @@ USAGE:
 FLOW:
   1. dice roll      — pick a topic from h0p3's extracted wiki
   2. sparks         — gemini streams 3–5 spark questions
-  3. free-write     — answer each spark (end each with "." on its own line)
+  3. free-write     — answer each spark (blank line or "." alone ends an answer)
   4. reshape        — gemini drafts a post in your voice
   5. save           — writes DRAFT mdx to posts/blog/dummy/rolls/
 
@@ -68,29 +70,12 @@ ENV:
 `);
 }
 
-function printTopic(t: RolledTopic): void {
-  const lane = t.lane.toUpperCase().padEnd(8);
-  console.log(`\n  [${lane}]  ${t.title}`);
-  if (t.sourceTitle !== t.title) {
-    console.log(`  source:  "${t.sourceTitle}"`);
-  }
-  if (t.sourceBody) {
-    const preview = t.sourceBody.slice(0, 320).replace(/\s+/g, " ").trim();
-    console.log(`  preview: ${preview}${t.sourceBody.length > 320 ? "…" : ""}`);
-  }
-  if (t.relatedHlexicons.length > 0) {
-    console.log("  related hlexicons:");
-    for (const h of t.relatedHlexicons) {
-      console.log(`    · ${h.term} := ${h.definition.slice(0, 80)}`);
-    }
-  }
-  console.log("");
-}
-
 async function rollPhase(forceLane?: Lane): Promise<RolledTopic | null> {
   while (true) {
     const topic = rollTopic(forceLane);
-    printTopic(topic);
+    // Pure flourish — the rolled face has no bearing on the topic.
+    await playDiceTumble(rollInt(6) + 1);
+    topicCard(topic);
     const choice = await readChoice(
       "  [k]eep / [r]e-roll / [q]uit ? →",
       ["k", "r", "q"]
@@ -126,17 +111,21 @@ async function sparksPhase(
   return { sparks, ms };
 }
 
-async function freewritePhase(
+// Exported for the PTY test (freewrite-harness.ts); main() only runs under
+// import.meta.main, so importing this module is side-effect free.
+export async function freewritePhase(
   sparks: string[]
 ): Promise<{ answers: SparkAnswer[]; ms: number }> {
   console.log("\n  📝 free-write — type your answer to each spark.");
   console.log(
-    '     end each answer with "." on its own line. type "skip" to skip a spark.\n'
+    faint(
+      '     press Enter on an empty line (or type "." alone) to finish an answer.\n     type "skip" to skip a spark, "done" to stop early.\n'
+    )
   );
   const sw = new Stopwatch();
   const answers: SparkAnswer[] = [];
   for (let i = 0; i < sparks.length; i++) {
-    console.log(`  (${i + 1}/${sparks.length})  ${sparks[i]}`);
+    console.log(`  ${faint(`(${i + 1}/${sparks.length})`)}  ${sparks[i]}`);
     process.stdout.write("  > ");
     const first = (await readLine()).trim();
     if (first === "skip") {
@@ -148,7 +137,9 @@ async function freewritePhase(
       answers.push({ spark: sparks[i], answer: "" });
       break;
     }
-    const rest = await readBlock(["."]);
+    // "" terminates on a blank line — the user's session showed that "." on
+    // its own line is easy to miss, and a waiting readBlock reads as a hang.
+    const rest = await readBlock([".", ""]);
     const answer = [first, rest].filter(Boolean).join("\n").trim();
     answers.push({ spark: sparks[i], answer });
     console.log("");

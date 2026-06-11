@@ -16,6 +16,17 @@ const ROLL_PROVIDER_OPTIONS = {
   } satisfies GoogleLanguageModelOptions,
 };
 
+// Pulls spark questions out of the raw stream: strips list markers and
+// numbering, keeps only lines that end in "?", caps at 5. Exported pure so
+// the parsing contract is black-box testable without a Gemini call.
+export function parseSparks(raw: string): string[] {
+  return raw
+    .split(/\r?\n/)
+    .map((l) => l.replace(/^[\s\-*0-9.()]+/, "").trim())
+    .filter((l) => l.endsWith("?"))
+    .slice(0, 5);
+}
+
 function buildSparkPrompt(topic: RolledTopic): string {
   const related = topic.relatedHlexicons
     .map((h) => `- ${h.term} := ${h.definition}`)
@@ -66,11 +77,5 @@ export async function streamSparks(
   }
   process.stdout.write("\n");
 
-  const sparks = raw
-    .split(/\r?\n/)
-    .map((l) => l.replace(/^[\s\-*0-9.()]+/, "").trim())
-    .filter((l) => l.endsWith("?"))
-    .slice(0, 5);
-
-  return { sparks, raw };
+  return { sparks: parseSparks(raw), raw };
 }

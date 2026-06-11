@@ -1,0 +1,38 @@
+#!/usr/bin/expect -f
+# E2E of the orchestrator's roll phase on a real PTY, no AI calls: the dice
+# tumble plays, the topic card renders, re-roll loops, keep exits via the
+# dry-run path. -ex matching because the prompt is full of glob chars.
+set timeout 10
+log_user 1
+
+# ROLL_NO_GUM: gum probes the terminal (OSC 11 / CSI 6n) and blocks forever
+# when nothing answers — expect doesn't reply to those queries, tmux does.
+# The e2e pins the deterministic plain-ASCII fallback path instead.
+set env(ROLL_NO_GUM) 1
+
+# cwd matters: pool.ts loads records/tiddlers/*.json relative to it, so the
+# caller (bun test) must run from the repo root, as `bun test` always does.
+# Markers are ASCII-only — the prompt's → and — glyphs don't survive Tcl's
+# byte-stream decoding reliably.
+spawn bun scripts/roll/roll.ts --dry-run
+
+expect {
+    -ex {[q]uit ?} {}
+    timeout { puts "\nFAIL:stage1-first-roll-prompt"; exit 2 }
+}
+
+send "r\r"
+expect {
+    -ex {[q]uit ?} {}
+    timeout { puts "\nFAIL:stage2-reroll-prompt"; exit 2 }
+}
+
+send "k\r"
+expect {
+    -ex "stopping before AI + save" {}
+    timeout { puts "\nFAIL:stage3-dry-run-exit"; exit 2 }
+}
+
+expect eof
+catch wait result
+exit [lindex $result 3]

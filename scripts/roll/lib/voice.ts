@@ -4,10 +4,10 @@
 import fs from "node:fs";
 import path from "node:path";
 
-const PROJECT_ROOT = process.cwd();
-
 function readMdxBody(relPath: string): string {
-  const full = path.join(PROJECT_ROOT, relPath);
+  // cwd at call time, not import time — same trap saveRoll had: a test that
+  // chdirs after import would silently read (or miss) the wrong tree.
+  const full = path.join(process.cwd(), relPath);
   if (!fs.existsSync(full)) return "";
   const raw = fs.readFileSync(full, "utf8");
   return raw.replace(/^---[\s\S]*?---\s*/, "").trim();

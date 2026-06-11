@@ -1,0 +1,48 @@
+#!/usr/bin/expect -f
+# Drives readline-harness.ts on a real PTY, staging each write behind the
+# previous marker (keystrokes sent during the suppression window are swallowed
+# by design, so stages must not overlap). Exits non-zero on any stage timeout —
+# stage 4 is the freewrite-hang regression.
+set timeout 8
+log_user 1
+
+spawn bun [file join [file dirname [info script]] readline-harness.ts]
+
+send "hello\r"
+expect {
+    "GOT:hello" {}
+    timeout { puts "\nFAIL:stage1-first-readline"; exit 2 }
+}
+
+send "k\r"
+expect {
+    "CHOICE:k" {}
+    timeout { puts "\nFAIL:stage2-readchoice"; exit 2 }
+}
+
+expect {
+    "WINDOW-DONE" {}
+    timeout { puts "\nFAIL:stage3-suppression-window"; exit 2 }
+}
+
+send "world\r"
+expect {
+    "GOT:world" {}
+    timeout { puts "\nFAIL:stage4-readline-after-suppression"; exit 2 }
+}
+
+send "line a\rline b\r.\r"
+expect {
+    "BLOCK:line a|line b" {}
+    timeout { puts "\nFAIL:stage5-readblock-sentinel"; exit 2 }
+}
+
+send "auto progress\r\r"
+expect {
+    "BLOCK2:auto progress" {}
+    timeout { puts "\nFAIL:stage6-readblock-blank-line"; exit 2 }
+}
+
+expect eof
+catch wait result
+exit [lindex $result 3]

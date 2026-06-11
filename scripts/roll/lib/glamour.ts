@@ -3,12 +3,17 @@
 // or when stdout is piped. Per the tui-glamorous skill's "Graceful Degradation"
 // pre-flight item: detect at startup, hide what isn't available.
 import { spawnSync } from "node:child_process";
-import { stdout } from "node:process";
+import { env, stdout } from "node:process";
+import type { RolledTopic } from "./types";
 
 // One-shot cache — spawnSync is expensive; we only ask once per process.
 let cachedHasGum: boolean | null = null;
 
 export function hasGum(): boolean {
+  // Escape hatch (tui-glamorous pre-flight): gum probes the terminal with
+  // OSC/CSI queries that hang under harnesses nothing answers (expect, some
+  // CI PTYs). ROLL_NO_GUM forces the plain-ASCII fallbacks.
+  if (env.ROLL_NO_GUM) return false;
   if (cachedHasGum !== null) return cachedHasGum;
   const result = spawnSync("command", ["-v", "gum"], {
     shell: true,
@@ -62,6 +67,79 @@ export function bannerOrFallback(): void {
    │   🎲  roll                       │
    │      one die. one topic. write.  │
    ╰──────────────────────────────────╯`);
+}
+
+// ANSI dim for de-emphasized chrome (counters, hints). Plain text when piped,
+// when NO_COLOR is set, or on dumb terminals.
+const ANSI_OK = stdout.isTTY && !env.NO_COLOR && env.TERM !== "dumb";
+
+export function faint(text: string): string {
+  return ANSI_OK ? `\x1b[2m${text}\x1b[22m` : text;
+}
+
+// gum sizes the border to the longest line and never wraps, so a 320-char
+// preview would blow the card out past the terminal edge. Wrap by word first.
+// Exported for tests; a single word longer than `width` is kept whole.
+export function wrapLine(line: string, width: number): string[] {
+  if (line.length <= width) return [line];
+  const out: string[] = [];
+  let current = "";
+  for (const word of line.split(" ")) {
+    if (current && current.length + 1 + word.length > width) {
+      out.push(current);
+      current = word;
+    } else {
+      current = current ? `${current} ${word}` : word;
+    }
+  }
+  if (current) out.push(current);
+  return out;
+}
+
+export function topicCard(t: RolledTopic): void {
+  const CARD_WIDTH = 72;
+  const lines = [`[${t.lane.toUpperCase()}]  ${t.title}`];
+  if (t.sourceTitle !== t.title) {
+    lines.push(`source:  "${t.sourceTitle}"`);
+  }
+  if (t.sourceBody) {
+    const preview = t.sourceBody.slice(0, 320).replace(/\s+/g, " ").trim();
+    lines.push(`preview: ${preview}${t.sourceBody.length > 320 ? "…" : ""}`);
+  }
+  if (t.relatedHlexicons.length > 0) {
+    lines.push("", "related hlexicons:");
+    for (const h of t.relatedHlexicons) {
+      lines.push(`  · ${h.term} := ${h.definition.slice(0, 80)}`);
+    }
+  }
+  const wrapped = lines.flatMap((l) => wrapLine(l, CARD_WIDTH));
+
+  if (
+    hasGum() &&
+    runGumStyle(
+      ["--border", "rounded", "--padding", "0 2", "--margin", "0 1"],
+      wrapped.join("\n")
+    )
+  ) {
+    return;
+  }
+
+  // Plain fallback — the original pre-gum layout.
+  console.log(`\n  [${t.lane.toUpperCase().padEnd(8)}]  ${t.title}`);
+  if (t.sourceTitle !== t.title) {
+    console.log(`  source:  "${t.sourceTitle}"`);
+  }
+  if (t.sourceBody) {
+    const preview = t.sourceBody.slice(0, 320).replace(/\s+/g, " ").trim();
+    console.log(`  preview: ${preview}${t.sourceBody.length > 320 ? "…" : ""}`);
+  }
+  if (t.relatedHlexicons.length > 0) {
+    console.log("  related hlexicons:");
+    for (const h of t.relatedHlexicons) {
+      console.log(`    · ${h.term} := ${h.definition.slice(0, 80)}`);
+    }
+  }
+  console.log("");
 }
 
 export function totalsCard(

@@ -2,7 +2,12 @@ import fs from "node:fs";
 import path from "node:path";
 import type { RolledTopic } from "./types";
 
-const ROLLS_DIR = path.join(process.cwd(), "posts/blog/dummy/rolls");
+// Resolved at call time, not import time — roll.test.ts chdirs into a tmpdir
+// before exercising saveRoll, and a load-time constant would capture the repo
+// cwd and write test artifacts into the real posts/ tree.
+function rollsDir(): string {
+  return path.join(process.cwd(), "posts/blog/dummy/rolls");
+}
 
 function slugify(s: string): string {
   return (
@@ -28,15 +33,16 @@ function escapeFrontmatter(s: string): string {
 }
 
 export function saveRoll(topic: RolledTopic, body: string): string {
-  fs.mkdirSync(ROLLS_DIR, { recursive: true });
+  const dir = rollsDir();
+  fs.mkdirSync(dir, { recursive: true });
   const stamp = todayStamp();
   const baseSlug = slugify(topic.title);
   let slug = `${stamp}-${baseSlug}`;
   let i = 2;
-  while (fs.existsSync(path.join(ROLLS_DIR, `${slug}.mdx`))) {
+  while (fs.existsSync(path.join(dir, `${slug}.mdx`))) {
     slug = `${stamp}-${baseSlug}-${i++}`;
   }
-  const filePath = path.join(ROLLS_DIR, `${slug}.mdx`);
+  const filePath = path.join(dir, `${slug}.mdx`);
   // Traceability — keeps the link back to the rolled source tiddler so future-you
   // can dig into `ranked.json` / `hlexicon.json` for context if needed.
   // (`--` → em-dash because MDX comments don't tolerate `--` inside.)

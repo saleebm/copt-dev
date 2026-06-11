@@ -3,10 +3,13 @@ import os from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { pick, rollInt } from "./lib/dice";
+import { wrapLine } from "./lib/glamour";
 import { rollTopic } from "./lib/pool";
 import { saveRoll } from "./lib/save";
+import { parseSparks } from "./lib/sparks";
 import { formatMs, Stopwatch } from "./lib/timer";
 import type { Lane } from "./lib/types";
+import { loadVoice } from "./lib/voice";
 
 const LANES: Lane[] = ["hlexicon", "concept", "quote", "wild"];
 
@@ -177,5 +180,70 @@ describe("save.saveRoll", () => {
     const content = fs.readFileSync(filePath, "utf8");
     expect(content).toContain("weird — title");
     expect(content).not.toContain("weird -- title");
+  });
+});
+
+describe("sparks.parseSparks", () => {
+  it("keeps only question lines, strips list markers, caps at 5", () => {
+    const raw = [
+      "Here are your sparks:",
+      "1. What does the spine know before the diff does?",
+      "- Where were you standing when the test went red?",
+      "  * Why does KISASS feel like a dare?",
+      "(4) Not a question, just noise.",
+      "When did the plan become the whale?",
+      "How heavy is an unserviced .tdl?",
+      "What would h0p3 strike through here?",
+    ].join("\n");
+    const sparks = parseSparks(raw);
+    expect(sparks.length).toBe(5);
+    expect(sparks[0]).toBe("What does the spine know before the diff does?");
+    expect(sparks[1]).toBe("Where were you standing when the test went red?");
+    expect(sparks[2]).toBe("Why does KISASS feel like a dare?");
+    for (const s of sparks) {
+      expect(s.endsWith("?")).toBe(true);
+      expect(s).not.toMatch(/^[\s\-*0-9.()]/);
+    }
+  });
+
+  it("handles CRLF streams and returns [] when nothing qualifies", () => {
+    expect(parseSparks("first one?\r\nsecond one?\r\n")).toEqual([
+      "first one?",
+      "second one?",
+    ]);
+    expect(parseSparks("no questions here.\njust statements.")).toEqual([]);
+    expect(parseSparks("")).toEqual([]);
+  });
+});
+
+describe("glamour.wrapLine", () => {
+  it("returns short lines untouched", () => {
+    expect(wrapLine("short", 20)).toEqual(["short"]);
+  });
+
+  it("wraps at word boundaries without losing words", () => {
+    const line = "one two three four five six seven eight nine ten";
+    const wrapped = wrapLine(line, 12);
+    for (const piece of wrapped) {
+      expect(piece.length).toBeLessThanOrEqual(12);
+    }
+    expect(wrapped.join(" ")).toBe(line);
+  });
+
+  it("keeps a single over-width word whole", () => {
+    expect(wrapLine("supercalifragilistic", 5)).toEqual([
+      "supercalifragilistic",
+    ]);
+  });
+});
+
+describe("voice.loadVoice", () => {
+  it("builds a system prompt with the directive header and both anchors", () => {
+    const voice = loadVoice();
+    expect(voice).toContain("co-writing with Mina Saleeb");
+    expect(voice).toContain("--- ANCHOR: principles.mdx ---");
+    expect(voice).toContain("--- ANCHOR: about.mdx ---");
+    // The anchors are real posts, not empty reads.
+    expect(voice.length).toBeGreaterThan(500);
   });
 });

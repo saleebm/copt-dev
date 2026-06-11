@@ -80,7 +80,7 @@ You see them stream in token-by-token.
 
 ### 3. Free-write
 
-For each spark you get a `>` prompt. Type your answer. **End each answer with `.` on its own line** to commit it and move to the next spark. Two shortcuts:
+For each spark you get a `>` prompt. Type your answer. **Press Enter on an empty line (or type `.` alone)** to commit it and move to the next spark — answers therefore can't contain blank lines, which is fine for spark-sized writing. Two shortcuts:
 
 - `skip` (alone, on the first line) — leave this spark blank, move on
 - `done` (alone, on the first line) — end the free-write early
@@ -142,15 +142,22 @@ scripts/roll/
   roll.ts             # 5-phase orchestrator
   lib/
     dice.ts           # crypto.randomInt-backed picks
+    dice-anim.ts      # the tumble: pure frame generator + TTY-only player
     pool.ts           # loads records/tiddlers/*.json into 4 lanes; finds related hlexicons
     readline.ts       # Bun async-iterable readline + readBlock + readChoice + withInputSuppressed
+    readline-harness.ts / readline-harness.exp / readline.pty.test.ts
+                      # real-PTY (expect-driven) regression test for the interactive sequence
+    roll-dry.exp / roll-dry.pty.test.ts
+                      # real-PTY e2e of `--dry-run`: tumble → card → re-roll → keep
+    freewrite-harness.ts / freewrite.exp / freewrite.pty.test.ts
+                      # real-PTY e2e of the free-write phase: blank line, skip, ".", done
     voice.ts          # principles.mdx + about.mdx as system prompt
     sparks.ts         # streamText round 1 (questions, with onFirstChunk callback)
     reshape.ts        # streamText round 2 (draft, with onFirstChunk callback)
     save.ts           # frontmatter + filename + file write
     timer.ts          # Stopwatch + formatMs
     spinner.ts        # Braille spinner with live elapsed on stderr
-    glamour.ts        # gum-or-ASCII banner + totals card
+    glamour.ts        # gum-or-ASCII banner + topic card + totals card + faint()
     types.ts
   README.md           # this file
 ```
@@ -169,6 +176,12 @@ Each lib file does one thing. The orchestrator (`roll.ts`) wires them together; 
 
 Wraps `node:crypto.randomInt` so callers don't have to think about uniformity. `pick(items)` returns one item, `rollInt(n)` returns an int in `[0, n)`. No seeding — by design. You asked for "fr fr" random and that's what `crypto.randomInt` gives you.
 
+### `dice-anim.ts` — the tumble
+
+Every roll opens with a die tumbling across the line: a small box-drawing cube rides right, its face dialing through digits as it wobbles, then its edges crumble into `░▒▓` dust as it coasts into the landing spot and settles on the final face — the screen rolling the die with you, a signal flare across the gap between mind and CPU. Deliberately within reason: under a second, no color, erases itself before the topic card prints.
+
+`diceFrames(roll, frameCount, width)` is a pure generator (every frame is 3 plain-text lines — that's what the tests bite into); `playDiceTumble(roll)` does the ANSI rendering and is the only place escapes live. The player skips entirely when stdout isn't a TTY, `TERM=dumb`, `CI`, or `ROLL_NO_ANIM` is set, and restores the cursor even on Ctrl+C. The rolled face is pure flourish — `rollTopic()` picks the topic independently.
+
 ### `pool.ts` — the four lanes
 
 Lazily loads the four JSON pools (`hlexicon.json`, `ranked.json`, `blockquotes.json`, `tiddlers.index.json`) into memory once, keyed by lane. `rollTopic(forceLane?)` picks a lane uniformly (or honors the override), then picks an item within. Also runs `findRelatedHlexicons(topic, k=3)` — scores all 56 hlexicons by title-token + body-token overlap with the rolled topic, returns top-k; tops up with random fillers when overlap is sparse so the AI always has 3 hlexicons in scope.
@@ -178,8 +191,10 @@ Lazily loads the four JSON pools (`hlexicon.json`, `ranked.json`, `blockquotes.j
 Three primitives on top of Bun's `for await (const line of console)`:
 
 - `readLine()` — one line, blocking
-- `readBlock(sentinels=["."])` — multi-line until you type `.`
+- `readBlock(sentinels=["."])` — multi-line until a line matches a sentinel; the freewrite passes `[".", ""]` so a blank line (plain double-Enter) commits the answer too
 - `readChoice(prompt, valid)` — re-prompts until your answer matches one of the valid keys
+
+These are pinned by a real-PTY regression test (`readline.pty.test.ts` drives `readline-harness.ts` through `expect(1)`), covering the exact interactive sequence roll runs: line → choice → suppression window → line → block. Piped stdin can't catch regressions here because `withInputSuppressed` no-ops off-TTY.
 
 Plus `withInputSuppressed(work)` — puts the terminal in raw mode for the duration of `work()` and discards every keystroke. We wrap streaming AI calls in this so your typing during streams doesn't get echoed inline AND doesn't poison the next prompt. Ctrl+C still works.
 
@@ -204,7 +219,7 @@ Two things, both small. `new Stopwatch()` starts ticking at construction; `.elap
 
 ### `glamour.ts` — gum-or-ASCII
 
-`hasGum()` shells `command -v gum` once and caches. `bannerOrFallback()` and `totalsCard(rows)` try `gum style` first and fall back to ASCII boxes drawn manually. Gum invocations are skipped on non-TTY stdout (ANSI noise when captured). Per the `tui-glamorous` skill's pre-flight checklist: detect optional features at startup, degrade gracefully.
+`hasGum()` shells `command -v gum` once and caches; `ROLL_NO_GUM=1` forces the plain fallbacks (gum probes the terminal with OSC/CSI queries that hang under harnesses that don't answer them — the PTY e2e sets this). `bannerOrFallback()`, `topicCard(topic)`, and `totalsCard(rows)` try `gum style` first and fall back to ASCII drawn manually. Gum invocations are skipped on non-TTY stdout (ANSI noise when captured). `faint(text)` dims chrome (spark counters, hints) with plain ANSI — passthrough off-TTY, under `NO_COLOR`, or on `TERM=dumb`. Per the `tui-glamorous` skill's pre-flight checklist: detect optional features at startup, degrade gracefully.
 
 ### `save.ts` — frontmatter writer
 
