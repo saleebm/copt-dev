@@ -47,7 +47,8 @@ echo "==> Switching build"
 ln -sfn "$DEPLOY_ID" .next-builds/current
 
 echo "==> Reloading PM2"
-pm2 startOrReload ecosystem.config.cjs --update-env
+# PM2_APPS (from .env) selects which ecosystem apps run on this host.
+pm2 startOrReload ecosystem.config.cjs --only "${PM2_APPS:-copt-dev,copt-dev-ingest}" --update-env
 pm2 save
 
 echo "==> Cleaning old builds (keeping last 3)"

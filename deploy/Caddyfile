@@ -1,0 +1,23 @@
+# Installed to /etc/caddy/Caddyfile by deploy/provision.sh. Edit here, not on the server.
+copt.dev {
+	encode zstd gzip
+
+	header {
+		X-Frame-Options "SAMEORIGIN"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		-Server
+	}
+
+	@static path /_next/static/*
+	header @static Cache-Control "public, immutable, max-age=31536000"
+
+	reverse_proxy 127.0.0.1:3000 {
+		header_up X-Real-IP {remote_host}
+	}
+}
+
+www.copt.dev {
+	redir https://copt.dev{uri} permanent
+}

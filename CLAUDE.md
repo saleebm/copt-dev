@@ -126,6 +126,8 @@ bun run ingest:setup       # bootstrap helper
 
 # Deploy
 bun run deploy             # push main, SSH, remote deploy.sh, HTTP 200 verify
+bun run server:provision   # idempotent server setup (deploy/provision.sh)
+bun run server:ssh         # ssh copt-prod (alias in ~/.ssh/config)
 ```
 
 ## Architecture
@@ -238,6 +240,7 @@ tests/                              Playwright e2e (`post-stack-scroll.spec.ts`)
 docs/                               ingest.md + deployment/shared-server-app.md
 types/                              Shared TS types (post.ts, navigation.ts)
 deploy.sh, ecosystem.config.cjs     Server-side deploy + PM2 config
+deploy/                             Host facts (production.env), provision.sh, Caddyfile
 DEPLOY.md                           Production topology + deploy flow
 ```
 

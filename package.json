@@ -47,7 +47,9 @@
     "ingest:setup": "bun run scripts/setup-ingest.ts",
     "worker": "bun run scripts/ingest-worker.ts",
     "worker:dev": "bun --watch scripts/ingest-worker.ts",
-    "deploy": "bash scripts/deploy-remote.sh"
+    "deploy": "bash scripts/deploy-remote.sh",
+    "server:provision": "bash deploy/bootstrap.sh",
+    "server:ssh": "ssh copt-prod"
   },
   "dependencies": {
     "@ai-sdk/google": "^3.0.80",

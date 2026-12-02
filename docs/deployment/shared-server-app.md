@@ -4,15 +4,8 @@ Canonical pattern for deploying another Next.js app to the existing shared serve
 
 ## Server Facts
 
-| Property | Value |
-|---|---|
-| Host | `172.239.45.200` |
-| SSH user | `deploy` |
-| SSH key | `~/.ssh/id_copt_dev_v1` |
-| OS | Ubuntu 25.10 |
-| Runtime | Node 22 via `nvm`, Bun 1.3.x, PM2 |
-| Reverse proxy | Caddy 2.x |
-| Existing app via portless | `copt.dev` on `copt.localhost` |
+Host, user, key, OS and runtime pins: `deploy/production.env` (single source of truth).
+Server setup is code: `deploy/provision.sh` (run via `bun run server:provision`). Reverse proxy is Caddy, config in `deploy/Caddyfile`.
 
 ## Server Conventions
 
@@ -152,7 +145,7 @@ For background workers (queue consumers, pollers, cron-like daemons), add a seco
 
 ## Caddy Site Block
 
-Add one site block per domain. Do not disturb existing blocks.
+Add one site block per domain to `deploy/Caddyfile` and re-run `bun run server:provision` (it validates before reloading). Do not edit `/etc/caddy/Caddyfile` on the server by hand.
 
 ```caddyfile
 example.com {
@@ -194,7 +187,7 @@ Before first deploy:
 1. Local `bun run build`
 2. Local `bun run typecheck`
 3. Local `bun run lint`
-4. Confirm DNS points at `172.239.45.200`
+4. Confirm DNS A/AAAA records point at `DEPLOY_HOST` / `DEPLOY_HOST_IPV6` from `deploy/production.env`
 
 On the server:
 
