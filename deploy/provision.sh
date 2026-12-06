@@ -108,9 +108,25 @@ phase_caddy() {
     apt-get update -q
   fi
   apt-get install -yq caddy
+
+  # ACME contact email: server-only (repo is public). Pass ACME_EMAIL once; kept afterwards.
+  local acme_env=/etc/caddy/acme.env
+  if [ -n "${ACME_EMAIL:-}" ]; then
+    install -m 640 -o root -g caddy /dev/null "$acme_env.new"
+    echo "ACME_EMAIL=$ACME_EMAIL" >"$acme_env.new"
+    mv "$acme_env.new" "$acme_env"
+  fi
+  [ -s "$acme_env" ] || {
+    echo "Missing $acme_env. First provision needs: ACME_EMAIL=you@example.com bun run server:provision" >&2
+    exit 1
+  }
+  install -d /etc/systemd/system/caddy.service.d
+  printf '[Service]\nEnvironmentFile=%s\n' "$acme_env" >/etc/systemd/system/caddy.service.d/acme-env.conf
+  systemctl daemon-reload
+
   install -m 644 "$HERE/Caddyfile" /etc/caddy/Caddyfile.new
   caddy fmt --overwrite /etc/caddy/Caddyfile.new >/dev/null 2>&1 || true
-  caddy validate --adapter caddyfile --config /etc/caddy/Caddyfile.new
+  (set -a && . "$acme_env" && caddy validate --adapter caddyfile --config /etc/caddy/Caddyfile.new)
   mv /etc/caddy/Caddyfile.new /etc/caddy/Caddyfile
   systemctl enable caddy
   systemctl reload-or-restart caddy

@@ -145,7 +145,7 @@ For background workers (queue consumers, pollers, cron-like daemons), add a seco
 
 ## Caddy Site Block
 
-Add one site block per domain to `deploy/Caddyfile` and re-run `bun run server:provision` (it validates before reloading). Do not edit `/etc/caddy/Caddyfile` on the server by hand.
+Add one site block per domain to `deploy/Caddyfile` and re-run `bun run server:provision` (it validates before reloading). Do not edit `/etc/caddy/Caddyfile` on the server by hand. Owner-managed while copt.dev is the only app. When a second app goes live: move server setup into its own repo, make the main Caddyfile `import /etc/caddy/sites/*.caddy`, and have each app ship its own site file, validated against the full config before every reload.
 
 ```caddyfile
 example.com {

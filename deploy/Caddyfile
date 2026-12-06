@@ -1,4 +1,9 @@
 # Installed to /etc/caddy/Caddyfile by deploy/provision.sh. Edit here, not on the server.
+# ACME_EMAIL comes from /etc/caddy/acme.env on the server (kept out of git).
+{
+	email {$ACME_EMAIL}
+}
+
 copt.dev {
 	encode zstd gzip
 

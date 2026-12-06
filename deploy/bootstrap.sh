@@ -29,7 +29,10 @@ tar -C "$ROOT/deploy" -cf - provision.sh production.env Caddyfile | "${REMOTE[@]
 
 echo "==> Running provision.sh system"
 set +e
-"${REMOTE[@]}" "$SUDO bash $STAGE/provision.sh system"
+# ACME_EMAIL (optional after first run) is forwarded, never stored in the repo.
+ENV_FWD=""
+[ -n "${ACME_EMAIL:-}" ] && ENV_FWD="env ACME_EMAIL=$(printf %q "$ACME_EMAIL")"
+"${REMOTE[@]}" "$SUDO $ENV_FWD bash $STAGE/provision.sh system"
 rc=$?
 set -e
 if [ "$rc" -eq 3 ]; then

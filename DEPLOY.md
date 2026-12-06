@@ -30,7 +30,7 @@ Stack: Node (nvm) | Bun | PostgreSQL (PGDG) | Caddy | PM2. Versions pinned in `d
 ## Rebuild a Server From Zero
 
 1. Create the server with `~/.ssh/id_ed25519_hetzner.pub` as root key. Update `deploy/production.env` if the IP changed.
-2. `bun run server:provision`. It is idempotent; re-run it after any failure. It generates the DB password and `NEXT_SERVER_ACTIONS_ENCRYPTION_KEY` into the server `.env` once. If the repo is private, it prints a deploy key to add on GitHub and asks for a re-run.
+2. `ACME_EMAIL=<cert-notice address> bun run server:provision`. `ACME_EMAIL` is needed only on the first run; it is stored server-only in `/etc/caddy/acme.env`, because the repo is public. The script is idempotent; re-run it after any failure. It generates the DB password and `NEXT_SERVER_ACTIONS_ENCRYPTION_KEY` into the server `.env` once. If the repo is private, it prints a deploy key to add on GitHub and asks for a re-run.
 3. First deploy: `ssh copt-prod 'cd ~/apps/copt-dev && ./deploy.sh'`.
 4. Point DNS: `A` + `AAAA` for `copt.dev` and `www.copt.dev`. Caddy gets TLS certificates on its own once DNS resolves.
 5. From then on: `bun run deploy`.
