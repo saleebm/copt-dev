@@ -15,6 +15,9 @@ const nextConfig: NextConfig = {
   deploymentId: process.env.NEXT_DEPLOYMENT_ID,
   // Enable new caching and pre-rendering behavior
   cacheComponents: true,
+  // Prefetch one reusable static App Shell per route; URL-specific data
+  // (params/searchParams) streams in after navigation. Requires cacheComponents.
+  partialPrefetching: true,
   reactCompiler: true,
   experimental: {
     mdxRs: true,
