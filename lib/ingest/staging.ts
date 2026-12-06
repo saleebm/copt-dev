@@ -5,6 +5,9 @@ import { existsSync, mkdirSync, rmSync } from "node:fs";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
+// The staging dir is a runtime absolute path outside the project, so the
+// `turbopackIgnore` hints stop output tracing from bundling the whole repo.
+
 const DEFAULT_DIR = "/tmp/copt-ingest";
 
 export function getStagingDir(): string {
@@ -13,8 +16,8 @@ export function getStagingDir(): string {
 
 export function ensureStagingDir(): string {
   const dir = getStagingDir();
-  if (!existsSync(dir)) {
-    mkdirSync(dir, { recursive: true });
+  if (!existsSync(/*turbopackIgnore: true*/ dir)) {
+    mkdirSync(/*turbopackIgnore: true*/ dir, { recursive: true });
   }
   return dir;
 }
@@ -25,11 +28,14 @@ export async function stageBytes(
   extension: string
 ): Promise<string> {
   const dir = ensureStagingDir();
-  const filePath = join(dir, `${submissionId}.${extension}`);
+  const filePath = join(
+    /*turbopackIgnore: true*/ dir,
+    `${submissionId}.${extension}`
+  );
   const buffer = Buffer.isBuffer(bytes)
     ? bytes
     : Buffer.from(bytes as ArrayBuffer);
-  await writeFile(filePath, buffer);
+  await writeFile(/*turbopackIgnore: true*/ filePath, buffer);
   return filePath;
 }
 
@@ -38,8 +44,8 @@ export function removeStagedFile(filePath: string | null | undefined): void {
     return;
   }
   try {
-    if (existsSync(filePath)) {
-      rmSync(filePath, { force: true });
+    if (existsSync(/*turbopackIgnore: true*/ filePath)) {
+      rmSync(/*turbopackIgnore: true*/ filePath, { force: true });
     }
   } catch {
     // best-effort cleanup; staged files are not load-bearing once committed
