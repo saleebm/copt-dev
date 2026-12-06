@@ -62,7 +62,7 @@ Key settings in `ecosystem.config.cjs`:
 
 - `instances: 2` — cluster mode, zero-downtime reload
 - `exec_mode: "cluster"`
-- `max_memory_restart: "512M"`
+- `max_memory_restart: "1G"` (Next 16 on Node 24 idles at ~450-650 MB per worker; 512M caused daily restarts)
 - `BUILD_DIR: ".next-builds/current"`
 
 ## Rollback

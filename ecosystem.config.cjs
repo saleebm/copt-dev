@@ -15,7 +15,7 @@ module.exports = {
       },
       instances: 2,
       exec_mode: "cluster",
-      max_memory_restart: "512M",
+      max_memory_restart: "1G", // Next 16 + Node 24 steady state is ~450-650MB per worker
       log_date_format: "YYYY-MM-DD HH:mm:ss Z",
       error_file: "/home/deploy/logs/copt-dev-error.log",
       out_file: "/home/deploy/logs/copt-dev-out.log",
