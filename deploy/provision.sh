@@ -4,6 +4,7 @@
 #
 #   provision.sh system      # packages, deploy user, firewall, postgres, caddy, runtimes, app checkout, .env
 #   provision.sh harden-ssh  # disable root + password SSH (bootstrap runs this only after deploy login works)
+#   provision.sh caddy       # only (re)install /etc/caddy/Caddyfile + the sites/ folder, validate, reload
 #
 # Expects production.env and Caddyfile next to this script.
 set -euo pipefail
@@ -124,6 +125,10 @@ phase_caddy() {
   printf '[Service]\nEnvironmentFile=%s\n' "$acme_env" >/etc/systemd/system/caddy.service.d/acme-env.conf
   systemctl daemon-reload
 
+  # Per-app site files live here (imported by the main Caddyfile). Root-owned:
+  # apps install their own file with sudo, never by editing the main Caddyfile.
+  install -d -m 755 -o root -g root /etc/caddy/sites
+
   install -m 644 "$HERE/Caddyfile" /etc/caddy/Caddyfile.new
   caddy fmt --overwrite /etc/caddy/Caddyfile.new >/dev/null 2>&1 || true
   (set -a && . "$acme_env" && caddy validate --adapter caddyfile --config /etc/caddy/Caddyfile.new)
@@ -235,5 +240,6 @@ case "${1:-system}" in
     fi
     ;;
   harden-ssh) harden_ssh ;;
-  *) echo "usage: $0 [system|harden-ssh]" >&2; exit 2 ;;
+  caddy) phase_caddy ;;
+  *) echo "usage: $0 [system|harden-ssh|caddy]" >&2; exit 2 ;;
 esac

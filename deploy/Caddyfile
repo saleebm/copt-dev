@@ -26,3 +26,9 @@ copt.dev {
 www.copt.dev {
 	redir https://copt.dev{uri} permanent
 }
+
+# Per-app site files. Each app on this host ships its own <app>.caddy (e.g.
+# sirius installs /etc/caddy/sites/sirius.caddy from its repo's deploy.sh) and
+# validates it against this whole config before reloading. Nothing here changes
+# when an app is added. provision.sh creates the folder; an empty folder is fine.
+import /etc/caddy/sites/*.caddy

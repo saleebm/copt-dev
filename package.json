@@ -49,6 +49,7 @@
     "worker:dev": "bun --watch scripts/ingest-worker.ts",
     "deploy": "bash scripts/deploy-remote.sh",
     "server:provision": "bash deploy/bootstrap.sh",
+    "server:caddy": "bash deploy/bootstrap.sh caddy",
     "server:ssh": "ssh copt-prod"
   },
   "dependencies": {

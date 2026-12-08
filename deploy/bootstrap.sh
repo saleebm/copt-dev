@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Provision (or re-provision) the production server from this workstation.
 # Idempotent: safe to re-run. Usage: bun run server:provision
+# Caddy only (no apt upgrade, no SSH changes): bun run server:caddy
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -26,6 +27,14 @@ STAGE="/tmp/copt-provision"
 echo "==> Uploading provisioning files to $DEPLOY_HOST"
 "${REMOTE[@]}" "rm -rf $STAGE && mkdir -p $STAGE"
 tar -C "$ROOT/deploy" -cf - provision.sh production.env Caddyfile | "${REMOTE[@]}" "tar -C $STAGE -xf -"
+
+PHASE="${1:-system}"
+if [ "$PHASE" = "caddy" ]; then
+  echo "==> Running provision.sh caddy"
+  "${REMOTE[@]}" "$SUDO bash $STAGE/provision.sh caddy && $SUDO rm -rf $STAGE"
+  echo "==> Caddy updated"
+  exit 0
+fi
 
 echo "==> Running provision.sh system"
 set +e
