@@ -7,6 +7,17 @@ Canonical pattern for deploying another Next.js app to the existing shared serve
 Host, user, key, OS and runtime pins: `deploy/production.env` (single source of truth).
 Server setup is code: `deploy/provision.sh` (run via `bun run server:provision`). Reverse proxy is Caddy, config in `deploy/Caddyfile`.
 
+## Apps on the server
+
+Pick a port that isn't in this table, and add your app's row when it goes live.
+
+| App | Repo | Domains | Ports (127.0.0.1) | PM2 processes | Database | Caddy |
+| --- | --- | --- | --- | --- | --- | --- |
+| copt.dev | `saleebm/copt-dev` | `copt.dev`, `www.copt.dev` | 3000 | `copt-dev` (cluster ×2) | `coptdev` | main `deploy/Caddyfile` |
+| sirius | `lesswhelmed/sirius` | `lesswhelmed.com`, `mcp.lesswhelmed.com` | 3003 (web), 3005 (MCP) | `sirius-web`, `sirius-worker`, `sirius-mcp` | `sirius` | `/etc/caddy/sites/sirius.caddy` |
+
+Also taken: 5432 (PostgreSQL), 2019 (Caddy admin), 53 and 323 (system).
+
 ## Server Conventions
 
 Every app should follow the same layout:
