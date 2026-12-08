@@ -1,0 +1,34 @@
+# Installed to /etc/caddy/Caddyfile by deploy/provision.sh. Edit here, not on the server.
+# ACME_EMAIL comes from /etc/caddy/acme.env on the server (kept out of git).
+{
+	email {$ACME_EMAIL}
+}
+
+copt.dev {
+	encode zstd gzip
+
+	header {
+		X-Frame-Options "SAMEORIGIN"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		-Server
+	}
+
+	@static path /_next/static/*
+	header @static Cache-Control "public, immutable, max-age=31536000"
+
+	reverse_proxy 127.0.0.1:3000 {
+		header_up X-Real-IP {remote_host}
+	}
+}
+
+www.copt.dev {
+	redir https://copt.dev{uri} permanent
+}
+
+# Per-app site files. Each app on this host ships its own <app>.caddy (e.g.
+# sirius installs /etc/caddy/sites/sirius.caddy from its repo's deploy.sh) and
+# validates it against this whole config before reloading. Nothing here changes
+# when an app is added. provision.sh creates the folder; an empty folder is fine.
+import /etc/caddy/sites/*.caddy

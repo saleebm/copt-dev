@@ -5,19 +5,25 @@ description: PM2 process management and deployment for copt.dev production serve
 
 # PM2 Deploy — copt.dev
 
-App-specific deployment and PM2 operations for `copt.dev`. For shared server conventions, SSH access, directory layout, Caddy patterns, deploy flow shape, rollback procedures, and onboarding new apps, see the global skill: `~/.agents/skills/copt-shared-server/SKILL.md`.
+App-specific deployment and PM2 operations for `copt.dev`. Shared server conventions (layout, Caddy, onboarding other apps): `docs/deployment/shared-server-app.md`.
 
-## App Details
+## Host & Access
 
-| Property | Value |
-|---|---|
-| App name | `copt-dev` |
-| Domain | `copt.dev` |
-| Port | `3000` |
-| App dir | `/home/deploy/apps/copt-dev` |
-| Logs | `/home/deploy/logs/copt-dev-{out,error}.log` |
-| PM2 instances | `2` (cluster mode) |
-| Database | PostgreSQL 17 (local) |
+Host facts (IPv4/IPv6, user, key, paths, runtime pins) live **only** in `deploy/production.env`. Read it; don't copy the IP into prose.
+
+SSH aliases (in the operator's `~/.ssh/config`, multiplexed via ControlMaster so repeated commands reuse one connection):
+
+```bash
+ssh copt-prod 'pm2 status'        # deploy user (root login is disabled after provisioning)
+```
+
+Alias missing? Use `ssh -i ~/.ssh/id_ed25519_hetzner deploy@<DEPLOY_HOST>`. The key is passphrase-protected; it must already be in the agent (`ssh-add -l`). Ask the user to run `! ssh-add --apple-use-keychain ~/.ssh/id_ed25519_hetzner` rather than handling the passphrase.
+
+Non-interactive SSH sessions still load nvm via `~/.bashrc` in practice, but scripts must not rely on it: source `$HOME/.nvm/nvm.sh` and prepend `$HOME/.bun/bin` to `PATH` (see `deploy.sh`).
+
+## Rebuild the Server From Zero
+
+`bun run server:provision` (`deploy/bootstrap.sh` → `deploy/provision.sh` on the host). Idempotent. Installs packages, deploy user, ufw, PostgreSQL (PGDG), Caddy (`deploy/Caddyfile`), nvm/Node, Bun, PM2, clones the repo, and generates the server `.env` (DB password + Server Actions key) once. It closes root/password SSH only after it confirms deploy login works. Then run `ssh copt-prod 'cd ~/apps/copt-dev && ./deploy.sh'`.
 
 ## Deploy
 
@@ -56,7 +62,7 @@ Key settings in `ecosystem.config.cjs`:
 
 - `instances: 2` — cluster mode, zero-downtime reload
 - `exec_mode: "cluster"`
-- `max_memory_restart: "512M"`
+- `max_memory_restart: "1G"` (Next 16 on Node 24 idles at ~450-650 MB per worker; 512M caused daily restarts)
 - `BUILD_DIR: ".next-builds/current"`
 
 ## Rollback
@@ -101,14 +107,24 @@ pm2 save
 
 Adding/changing: `pm2 reload ecosystem.config.cjs --update-env`
 
-Removing: delete and recreate (see global skill `server-conventions.md` for details).
+Removing: `pm2 delete <app> && pm2 start ecosystem.config.cjs --only "$PM2_APPS" && pm2 save`.
+
+## Validation Checklist
+
+```bash
+ssh copt-prod true                                    # access + alias
+ssh copt-prod 'pm2 status'                            # copt-dev online
+ssh copt-prod 'curl -s -o /dev/null -w "%{http_code}\n" 127.0.0.1:3000'
+curl -sI https://copt.dev | head -1                   # 200
+```
 
 ## Canonical Docs
 
-1. `docs/deployment/shared-server-app.md`
-2. `deploy.sh`
-3. `ecosystem.config.cjs`
-4. `scripts/deploy-remote.sh`
+1. `deploy/production.env` (host facts) and `deploy/provision.sh` (server setup)
+2. `docs/deployment/shared-server-app.md`
+3. `deploy.sh`
+4. `ecosystem.config.cjs`
+5. `scripts/deploy-remote.sh`
 
 ## Resources
 

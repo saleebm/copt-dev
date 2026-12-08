@@ -4,18 +4,25 @@ set -euo pipefail
 # Deploy this app from the local machine.
 # Pattern: push -> SSH -> remote deploy.sh -> HTTP 200 verify.
 
-APP_NAME="${DEPLOY_APP_NAME:-copt-dev}"
-BRANCH="${DEPLOY_BRANCH:-main}"
-SERVER="${DEPLOY_SERVER:-deploy@172.239.45.200}"
-SSH_KEY="${DEPLOY_SSH_KEY:-$HOME/.ssh/id_copt_dev_v1}"
-APP_DIR="${DEPLOY_APP_DIR:-apps/copt-dev}"
-VERIFY_URL="${DEPLOY_VERIFY_URL:-https://copt.dev}"
+# Host facts live in deploy/production.env; DEPLOY_* already in the env win.
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+_env_before="$(env | grep '^DEPLOY_' || true)"
+# shellcheck disable=SC1091
+. "$ROOT/deploy/production.env"
+while IFS='=' read -r k v; do [ -n "$k" ] && export "$k=$v"; done <<<"$_env_before"
+
+APP_NAME="$DEPLOY_APP_NAME"
+BRANCH="$DEPLOY_BRANCH"
+SERVER="${DEPLOY_SERVER:-$DEPLOY_USER@$DEPLOY_HOST}"
+SSH_KEY="${DEPLOY_SSH_KEY/#\~/$HOME}"
+APP_DIR="$DEPLOY_APP_DIR"
+VERIFY_URL="$DEPLOY_VERIFY_URL"
 
 echo "==> Pushing $APP_NAME to origin/$BRANCH"
 git push origin "$BRANCH"
 
 echo "==> Running remote deploy.sh for $APP_NAME"
-ssh -i "$SSH_KEY" "$SERVER" "cd ~/$APP_DIR && git pull --ff-only origin $BRANCH && bash ./deploy.sh"
+ssh -i "$SSH_KEY" -o IdentitiesOnly=yes "$SERVER" "cd ~/$APP_DIR && git pull --ff-only origin $BRANCH && bash ./deploy.sh"
 
 echo "==> Verifying $VERIFY_URL"
 STATUS_CODE="$(curl -fsS -o /dev/null -w "%{http_code}" "$VERIFY_URL" || true)"

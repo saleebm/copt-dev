@@ -4,15 +4,8 @@ Canonical pattern for deploying another Next.js app to the existing shared serve
 
 ## Server Facts
 
-| Property | Value |
-|---|---|
-| Host | `172.239.45.200` |
-| SSH user | `deploy` |
-| SSH key | `~/.ssh/id_copt_dev_v1` |
-| OS | Ubuntu 25.10 |
-| Runtime | Node 22 via `nvm`, Bun 1.3.x, PM2 |
-| Reverse proxy | Caddy 2.x |
-| Existing app via portless | `copt.dev` on `copt.localhost` |
+Host, user, key, OS and runtime pins: `deploy/production.env` (single source of truth).
+Server setup is code: `deploy/provision.sh` (run via `bun run server:provision`). Reverse proxy is Caddy, config in `deploy/Caddyfile`.
 
 ## Server Conventions
 
@@ -152,7 +145,9 @@ For background workers (queue consumers, pollers, cron-like daemons), add a seco
 
 ## Caddy Site Block
 
-Add one site block per domain. Do not disturb existing blocks.
+The main `deploy/Caddyfile` (installed to `/etc/caddy/Caddyfile` by `bun run server:provision`, or by `bun run server:caddy` for Caddy alone) holds copt.dev and ends with `import /etc/caddy/sites/*.caddy`. Every other app on the host ships its own site file in its own repo and installs it as `/etc/caddy/sites/<app>.caddy`. Do not edit `/etc/caddy/Caddyfile` on the server by hand, and do not add other apps' domains to it.
+
+An app's deploy installs its site file like this: back up the old file, copy the new one in, run `caddy validate` on the **whole** config (main Caddyfile plus every site file), and reload only if that passes. If validation fails, it restores the backup and the deploy stops. sirius's `deploy.sh` is the reference implementation. Validation needs `ACME_EMAIL` from `/etc/caddy/acme.env`, so source it first (see below).
 
 ```caddyfile
 example.com {
@@ -182,8 +177,8 @@ example.com {
 Validate before reload:
 
 ```bash
-sudo caddy fmt --overwrite /etc/caddy/Caddyfile
-sudo caddy validate --config /etc/caddy/Caddyfile
+sudo install -m 644 infra/caddy/<app>.caddy /etc/caddy/sites/<app>.caddy
+sudo bash -c 'set -a; . /etc/caddy/acme.env; caddy validate --adapter caddyfile --config /etc/caddy/Caddyfile'
 sudo systemctl reload caddy
 ```
 
@@ -194,7 +189,7 @@ Before first deploy:
 1. Local `bun run build`
 2. Local `bun run typecheck`
 3. Local `bun run lint`
-4. Confirm DNS points at `172.239.45.200`
+4. Confirm DNS A/AAAA records point at `DEPLOY_HOST` / `DEPLOY_HOST_IPV6` from `deploy/production.env`
 
 On the server:
 
