@@ -61,6 +61,6 @@ fi
 [ "$rc" -eq 0 ] || exit "$rc"
 
 echo "==> Verifying deploy login before closing root/password SSH"
-ssh -t "${SSH_OPTS[@]}" "$DEPLOY_TARGET" 'sudo -v && echo deploy-login-ok'
+ssh "${SSH_OPTS[@]}" -o BatchMode=yes "$DEPLOY_TARGET" 'sudo -n true && echo deploy-login-ok'
 ssh -t "${SSH_OPTS[@]}" "$DEPLOY_TARGET" "sudo bash $STAGE/provision.sh harden-ssh && sudo rm -rf $STAGE"
 echo "==> Provisioning complete"
