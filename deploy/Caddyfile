@@ -2,6 +2,8 @@
 # ACME_EMAIL comes from /etc/caddy/acme.env on the server (kept out of git).
 {
 	email {$ACME_EMAIL}
+	# Mode 0600, owned by the caddy user. Replaces the default 127.0.0.1:2019 listener.
+	admin unix//run/caddy/admin.sock|0600
 }
 
 copt.dev {

@@ -46,8 +46,14 @@ phase_user() {
   log "Deploy user: $DEPLOY_USER"
   id "$DEPLOY_USER" >/dev/null 2>&1 || adduser --disabled-password --gecos "" "$DEPLOY_USER"
   usermod -aG sudo "$DEPLOY_USER"
-  echo "$DEPLOY_USER ALL=(ALL) NOPASSWD:ALL" >"/etc/sudoers.d/$DEPLOY_USER"
-  chmod 0440 "/etc/sudoers.d/$DEPLOY_USER"
+  # A later, joint change will replace NOPASSWD with a scoped helper. Once that
+  # file exists, do not put the blanket rule back on every provision.
+  if [ -e "/etc/sudoers.d/${DEPLOY_USER}-scoped" ]; then
+    log "sudoers: /etc/sudoers.d/${DEPLOY_USER}-scoped exists; leaving sudoers untouched"
+  else
+    echo "$DEPLOY_USER ALL=(ALL) NOPASSWD:ALL" >"/etc/sudoers.d/$DEPLOY_USER"
+    chmod 0440 "/etc/sudoers.d/$DEPLOY_USER"
+  fi
   install -d -m 700 -o "$DEPLOY_USER" -g "$DEPLOY_USER" "$DEPLOY_HOME/.ssh"
   # Merge root's authorized keys into deploy's (never removes existing keys).
   touch "$DEPLOY_HOME/.ssh/authorized_keys"
@@ -123,6 +129,8 @@ phase_caddy() {
   }
   install -d /etc/systemd/system/caddy.service.d
   printf '[Service]\nEnvironmentFile=%s\n' "$acme_env" >/etc/systemd/system/caddy.service.d/acme-env.conf
+  # Creates /run/caddy before start so the admin socket in the Caddyfile can bind.
+  printf '[Service]\nRuntimeDirectory=caddy\n' >/etc/systemd/system/caddy.service.d/admin-sock.conf
   systemctl daemon-reload
 
   # Per-app site files live here (imported by the main Caddyfile). Root-owned:
@@ -134,7 +142,14 @@ phase_caddy() {
   (set -a && . "$acme_env" && caddy validate --adapter caddyfile --config /etc/caddy/Caddyfile.new)
   mv /etc/caddy/Caddyfile.new /etc/caddy/Caddyfile
   systemctl enable caddy
-  systemctl reload-or-restart caddy
+  # The admin address is fixed when the process starts. Restart only while the
+  # old TCP listener is still up; after that a reload is enough and stays brief.
+  if ss -ltn | awk '$4 ~ /:2019$/ { found=1 } END { exit (found ? 0 : 1) }'; then
+    log "Restarting Caddy so the admin socket replaces 127.0.0.1:2019"
+    systemctl restart caddy
+  else
+    systemctl reload-or-restart caddy
+  fi
 }
 
 phase_runtimes() {

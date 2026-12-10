@@ -16,7 +16,7 @@ Pick a port that isn't in this table, and add your app's row when it goes live.
 | copt.dev | `saleebm/copt-dev` | `copt.dev`, `www.copt.dev` | 3000 | `copt-dev` (cluster ×2) | `coptdev` | main `deploy/Caddyfile` |
 | sirius | `lesswhelmed/sirius` | `lesswhelmed.com`, `mcp.lesswhelmed.com` | 3003 (web), 3005 (MCP) | `sirius-web`, `sirius-worker`, `sirius-mcp` | `sirius` | `/etc/caddy/sites/sirius.caddy` |
 
-Also taken: 5432 (PostgreSQL), 2019 (Caddy admin), 53 and 323 (system).
+Also taken: 5432 (PostgreSQL), 53 and 323 (system). Caddy's admin API is a unix socket at `/run/caddy/admin.sock` (mode 0600), not TCP 2019.
 
 ## Server Conventions
 
